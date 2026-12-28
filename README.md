@@ -2,7 +2,7 @@
 
 ---
 
-<img width="2555" height="1374" alt="Screenshot 2026-10-02 at 13 39 36" src="https://github.com/user-attachments/assets/b748fdd7-6f52-4696-82cc-a354c931a1c2" />
+![Threat Composer running at eks.devopsbydishen.shop](docs/screenshots/live-application.png)
 
 ---
 
@@ -49,7 +49,7 @@ User
 Route 53
    |
    v
-AWS Network Load Balancer
+AWS load balancer
    |
    v
 NGINX Ingress Controller
@@ -64,7 +64,7 @@ ClusterIP Service
 Threat Composer Pod
 ```
 
-The EKS worker nodes run in private subnets across two Availability Zones.
+The EKS node group uses private subnets in two Availability Zones. It runs one node by default and can scale to two.
 
 Terraform provisions the AWS infrastructure, GitHub Actions builds and pushes container images to ECR, and ArgoCD reconciles the Kubernetes manifests stored in Git with the live EKS cluster.
 
@@ -109,11 +109,11 @@ Pushes to `main` run the same verification checks but do not access AWS or deplo
 2. builds and rescans the production image
 3. tags and pushes the image using the Git commit SHA
 4. updates the Kubernetes Deployment manifest
-5. commits the new immutable image reference back to Git
+5. commits the new commit-SHA image reference back to Git
 
 This is the **GitOps handoff**, not proof of a completed deployment. ArgoCD must then detect the Git change and reconcile it into EKS. `scripts/verify-gitops.sh <expected-image-uri>` separately waits for ArgoCD `Synced` and `Healthy`, waits for the Kubernetes rollout, and confirms that the Deployment uses the expected image.
 
-Infrastructure changes use a separate, manually triggered Terraform workflow. After an operator types `yes` to confirm deployment, GitHub Actions assumes the Terraform IAM role through OIDC and runs Terraform 1.9.8, TFLint, init, validate, plan, and apply. Application image delivery remains separate in `.github/workflows/docker.yaml`.
+Infrastructure changes use a separate, manually triggered Terraform workflow. After an operator types `yes` to confirm deployment, GitHub Actions assumes the Terraform IAM role through OIDC and runs Terraform 1.13.3, TFLint, init, validate, plan, and apply. Application image delivery remains separate in `.github/workflows/docker.yaml`.
 
 ---
 
@@ -129,7 +129,7 @@ Prometheus collects cluster metrics and Grafana provides visibility into:
 - namespace usage
 - network traffic
 
-<img width="2545" height="1283" alt="Grafana Kubernetes Monitoring Dashboard" src="https://github.com/user-attachments/assets/71ec554f-c05a-4e2e-9d70-23580f07f356" />
+![Grafana Kubernetes monitoring dashboard](docs/screenshots/grafana-dashboard.png)
 
 The intended public endpoint is `https://grafana.devopsbydishen.shop`, routed through NGINX Ingress to `monitoring-grafana:80`. ExternalDNS manages its Route 53 record and cert-manager requests its TLS certificate from Let's Encrypt.
 
@@ -142,7 +142,7 @@ The original live deployment was previously captured with ArgoCD reporting:
 - **Healthy**
 - **Synced**
 
-<img width="2092" height="1125" alt="ArgoCD Threat Composer Healthy and Synced" src="https://github.com/user-attachments/assets/64b74517-caf9-457b-8af4-0eadff55afe7" />
+![ArgoCD showing Threat Composer Healthy and Synced](docs/screenshots/argocd-healthy-synced.png)
 
 The ArgoCD resource tree shows the Deployment, ReplicaSet, Pod, Service, Ingress, and TLS Certificate managed through GitOps.
 
@@ -315,7 +315,7 @@ This keeps Git as the source of truth rather than allowing the CI pipeline to de
 
 NGINX provides the Kubernetes ingress layer for the application.
 
-Its `LoadBalancer` Service provisions an AWS Network Load Balancer, while Kubernetes Ingress rules handle routing to the application inside the cluster.
+Its `LoadBalancer` Service provisions an AWS load balancer, while Kubernetes Ingress rules handle routing to the application inside the cluster.
 
 ### Why HTTP-01?
 
@@ -338,6 +338,8 @@ This allows Route 53 permissions to be scoped specifically to the workload that 
 ### Why SHA Image Tags?
 
 Container images are tagged with Git commit SHAs to provide traceability between the source code, ECR image, and Kubernetes deployment.
+
+The tags are unique by convention. The ECR repository currently allows tags to be overwritten, so immutability is not enforced.
 
 ### Why a Static Runtime Image?
 
